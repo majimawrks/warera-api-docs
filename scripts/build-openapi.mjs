@@ -18,7 +18,6 @@ const SPECS_DIR = join(ROOT, 'specs');
 const OUT_FILE = join(ROOT, 'openapi.yaml');
 
 const OPENAPI_VERSION = '3.1.1';
-const API_VERSION = '0.3.0';
 const SERVER_URL = 'https://api2.warera.io/trpc';
 const OBJECT_ID = /^[0-9a-f]{24}$/;
 
@@ -31,6 +30,18 @@ function loadSpecs() {
     .filter((name) => statSync(join(SPECS_DIR, name)).isDirectory())
     .sort()
     .map((name) => JSON.parse(readFileSync(join(SPECS_DIR, name, 'spec.json'), 'utf8')));
+}
+
+/**
+ * Takes `info.version` from the newest released CHANGELOG heading, so the published
+ * spec advertises a version that exists and there is no second place to bump at
+ * release time. `[Unreleased]` carries no version and is skipped.
+ */
+function loadApiVersion() {
+  const changelog = readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8');
+  const match = changelog.match(/^## \[(\d+\.\d+\.\d+)\]/m);
+  if (!match) throw new Error('No released version heading found in CHANGELOG.md');
+  return match[1];
 }
 
 /**
@@ -80,8 +91,9 @@ function buildTree(fields) {
     segments.forEach((segment, index) => {
       const isLast = index === segments.length - 1;
       if (segment === '[]') {
-        // The response body itself is an array; descend into its element schema.
-        if (!root.type) root.type = 'array of objects';
+        // A bare `[]` segment marks the node it sits on as an array; descend into
+        // its element schema. At position 0 that node is the response body itself.
+        if (!cursor.type) cursor.type = 'array of objects';
         cursor = ensureItems(cursor);
         if (isLast) cursor.type = type;
         return;
@@ -168,8 +180,11 @@ function mergeSchemas(schemas) {
  * the spec documents the shape rather than hardcoding two sampled ObjectIds.
  */
 function collapseIdMap(children) {
+  // One key is enough evidence when it is a 24-char hex ObjectId — requiring two
+  // would let a sample trimmed to a single entry ship that id as a literal property,
+  // which is the outcome this function exists to prevent.
   const keys = [...children.keys()];
-  if (keys.length < 2 || !keys.every((key) => OBJECT_ID.test(key))) return null;
+  if (keys.length === 0 || !keys.every((key) => OBJECT_ID.test(key))) return null;
   return {
     type: 'object',
     description: 'Map keyed by 24-character hexadecimal ObjectId.',
@@ -299,12 +314,11 @@ function buildDocument() {
   // Payload + input schemas, keyed so responses can $ref them.
   for (const spec of specs) {
     const name = schemaName(spec);
-    const tree = buildTree(spec.output.fields);
-    mergeExample(tree, spec.exampleResult);
-    const payload = renderNode(tree);
-    if (spec.description) payload.description = spec.description;
-    schemas[`${name}Payload`] = payload;
-    if (Object.keys(spec.input).length) schemas[`${name}Input`] = inputSchema(spec.input);
+    const tree = buildTree(spec.output?.fields ?? {});
+    mergeExample(tree, spec.exampleResult ?? {});
+    // No description here: it would repeat the operation summary a third time.
+    schemas[`${name}Payload`] = renderNode(tree);
+    if (Object.keys(spec.input ?? {}).length) schemas[`${name}Input`] = inputSchema(spec.input);
   }
 
   // region.getRegionsObject returns a map of the same objects region.getById returns.
@@ -320,21 +334,21 @@ function buildDocument() {
 
   for (const spec of specs) {
     const name = schemaName(spec);
-    const hasInput = Object.keys(spec.input).length > 0;
-    const inputRequired = Object.values(spec.input).some((meta) => meta.required);
-
-    const description = [spec.description, spec.notes].filter(Boolean).join('\n\n');
+    const input = spec.input ?? {};
+    const hasInput = Object.keys(input).length > 0;
+    const inputRequired = Object.values(input).some((meta) => meta.required);
 
     const operation = {
       operationId: operationId(spec),
       summary: spec.description,
-      description,
+      // Only carry a description when it adds something past the summary.
+      ...(spec.notes ? { description: spec.notes } : {}),
       tags: [groups.get(spec.endpoint) ?? capitalize(spec.namespace)],
     };
 
     if (hasInput) {
       const media = { schema: { $ref: `#/components/schemas/${name}Input` } };
-      if (Object.keys(spec.exampleRequest).length) media.example = spec.exampleRequest;
+      if (Object.keys(spec.exampleRequest ?? {}).length) media.example = spec.exampleRequest;
       operation.parameters = [
         {
           name: 'input',
@@ -346,13 +360,22 @@ function buildDocument() {
       ];
     }
 
-    operation.security =
-      spec.auth === 'none'
-        ? []
-        : spec.auth === 'required'
-          ? // referral.* rejects API keys and requires the JWT session cookie.
-            [{ jwtCookie: [] }]
+    // Public endpoints carry no `security` key of their own — they inherit the
+    // root-level `security: []`. Repeating it per operation would restate the
+    // default 17 times; omitting it *and* the root default would leave the spec
+    // with no declared security at all, which linters flag.
+    if (spec.auth !== 'none') {
+      operation.security =
+        spec.auth === 'required'
+          ? // Scoped to the namespace rather than to `auth: "required"`, because it
+            // is referral.* specifically that documents rejecting API keys. Keying
+            // it on the auth level would silently deny the bearer scheme to the
+            // next authenticated endpoint someone documents.
+            spec.namespace === 'referral'
+            ? [{ jwtCookie: [] }]
+            : [{ bearerAuth: [] }, { jwtCookie: [] }]
           : [{}, { bearerAuth: [] }, { jwtCookie: [] }];
+    }
 
     operation.responses = {
       200: {
@@ -435,12 +458,15 @@ function buildDocument() {
     openapi: OPENAPI_VERSION,
     info: {
       title: 'WarEra API (Community Documentation)',
-      version: API_VERSION,
+      version: loadApiVersion(),
       summary: 'Community-documented endpoints of the WarEra tRPC API.',
       description: INFO_DESCRIPTION,
       license: { name: 'MIT', identifier: 'MIT' },
     },
     servers: [{ url: SERVER_URL, description: 'WarEra production API.' }],
+    // Most endpoints are public, so no auth is the default; the ones that accept or
+    // demand credentials override this.
+    security: [],
     tags,
     paths,
     components: {
@@ -514,8 +540,22 @@ function plainSafe(value) {
 
 function scalar(value) {
   if (value === null) return 'null';
-  if (typeof value === 'boolean' || typeof value === 'number') return String(value);
+  if (typeof value === 'boolean') return String(value);
+  if (typeof value === 'number') return number(value);
   return plainSafe(value) ? value : JSON.stringify(value);
+}
+
+/**
+ * YAML 1.1 parsers only read exponent notation as a float when the mantissa has a
+ * decimal point and the exponent carries a sign, so `String(1e-7)` would load back
+ * as the string `'1e-7'`. Normalising to `1.0e-7` reads as a number under both 1.1
+ * and 1.2.
+ */
+function number(value) {
+  const text = String(value);
+  if (!/[eE]/.test(text)) return text;
+  const [mantissa, exponent] = text.split(/[eE]/);
+  return `${mantissa.includes('.') ? mantissa : `${mantissa}.0`}e${/^[-+]/.test(exponent) ? exponent : `+${exponent}`}`;
 }
 
 function yamlKey(key) {
@@ -534,11 +574,18 @@ function emitValue(value, indent) {
   const pad = '  '.repeat(indent);
 
   if (typeof value === 'string' && value.includes('\n')) {
-    const lines = value
-      .split('\n')
-      .map((line) => line.replace(/\s+$/, ''))
-      .map((line) => (line ? pad + line : ''));
-    return { head: '|-', lines };
+    const lines = value.split('\n');
+    // A block scalar takes its indentation from the first non-empty line, so an
+    // indented first line (a markdown code block, say) silently produces
+    // unparseable YAML. Trailing whitespace and a trailing newline are likewise
+    // lost to stripping and `-` chomping. Fall back to the quoted form — the same
+    // path every other awkward string already takes — rather than emit either.
+    const blockSafe =
+      !/^\s/.test(lines.find(Boolean) ?? '') &&
+      !value.endsWith('\n') &&
+      lines.every((line) => line === line.replace(/\s+$/, ''));
+    if (!blockSafe) return { head: JSON.stringify(value), lines: [] };
+    return { head: '|-', lines: lines.map((line) => (line ? pad + line : '')) };
   }
 
   if (Array.isArray(value)) {

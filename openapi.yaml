@@ -3,7 +3,7 @@
 openapi: "3.1.1"
 info:
   title: WarEra API (Community Documentation)
-  version: "0.3.0"
+  version: "0.2.0"
   summary: Community-documented endpoints of the WarEra tRPC API.
   description: |-
     Community-made OpenAPI description of the [WarEra](https://warera.io) game API.
@@ -48,6 +48,7 @@ info:
 servers:
   - url: https://api2.warera.io/trpc
     description: WarEra production API.
+security: []
 tags:
   - name: Article
     description: "Endpoints in the `article` namespace."
@@ -80,7 +81,6 @@ paths:
     get:
       operationId: articleGetArticleById
       summary: Returns a full article object by ID, including content HTML, votes, and comments.
-      description: Returns a full article object by ID, including content HTML, votes, and comments.
       tags:
         - Article
       parameters:
@@ -94,7 +94,6 @@ paths:
                 "$ref": "#/components/schemas/ArticleGetArticleByIdInput"
               example:
                 articleId: "<articleId>"
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -143,10 +142,7 @@ paths:
     get:
       operationId: articleGetArticleLiteById
       summary: Returns a lightweight article object by ID, including internal vote/like data.
-      description: |-
-        Returns a lightweight article object by ID, including internal vote/like data.
-
-        Lighter payload than getArticleById but exposes internal fields.
+      description: Lighter payload than getArticleById but exposes internal fields.
       tags:
         - Article
       parameters:
@@ -160,7 +156,6 @@ paths:
                 "$ref": "#/components/schemas/ArticleGetArticleLiteByIdInput"
               example:
                 articleId: "<articleId>"
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -198,10 +193,7 @@ paths:
     get:
       operationId: articleGetArticlesPaginated
       summary: Returns a paginated list of articles.
-      description: |-
-        Returns a paginated list of articles.
-
-        `type` is required in practice — the API returns 400 if omitted despite the spec marking it optional.
+      description: "`type` is required in practice — the API returns 400 if omitted despite the spec marking it optional."
       tags:
         - Article
       parameters:
@@ -216,7 +208,6 @@ paths:
               example:
                 type: last
                 limit: 2
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -289,10 +280,7 @@ paths:
     get:
       operationId: battleGetBattles
       summary: Returns a paginated list of battles, optionally filtered by country or active status.
-      description: |-
-        Returns a paginated list of battles, optionally filtered by country or active status.
-
-        Response has `items` but no `nextCursor` — cursor pagination is not available on this endpoint.
+      description: "Response has `items` but no `nextCursor` — cursor pagination is not available on this endpoint."
       tags:
         - Battle
       parameters:
@@ -306,7 +294,6 @@ paths:
                 "$ref": "#/components/schemas/BattleGetBattlesInput"
               example:
                 limit: 2
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -1536,10 +1523,7 @@ paths:
     get:
       operationId: battleGetById
       summary: Returns full battle metadata by battle ID.
-      description: |-
-        Returns full battle metadata by battle ID.
-
-        Returns static battle info. For live round-by-round data use battle.getLiveBattleData.
+      description: Returns static battle info. For live round-by-round data use battle.getLiveBattleData.
       tags:
         - Battle
       parameters:
@@ -1553,7 +1537,6 @@ paths:
                 "$ref": "#/components/schemas/BattleGetByIdInput"
               example:
                 battleId: "<battleId>"
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -1613,10 +1596,7 @@ paths:
     get:
       operationId: battleGetLiveBattleData
       summary: Returns live battle data including round scores and fighter rankings.
-      description: |-
-        Returns live battle data including round scores and fighter rankings.
-
-        Combine with battle.getById to build a full battle dossier.
+      description: Combine with battle.getById to build a full battle dossier.
       tags:
         - Battle
       parameters:
@@ -1630,7 +1610,6 @@ paths:
                 "$ref": "#/components/schemas/BattleGetLiveBattleDataInput"
               example:
                 battleId: "<battleId>"
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -1674,10 +1653,7 @@ paths:
     get:
       operationId: battleRankingGetRanking
       summary: Returns rankings within a specific battle, grouped by entity type and side.
-      description: |-
-        Returns rankings within a specific battle, grouped by entity type and side.
-
-        All three of battleId, type, and side are required. Previous spec was incorrect — type and side were missing.
+      description: "All three of battleId, type, and side are required. Previous spec was incorrect — type and side were missing."
       tags:
         - Battle
       parameters:
@@ -1735,13 +1711,9 @@ paths:
     get:
       operationId: countryGetAllCountries
       summary: Returns an array of all countries with full metadata.
-      description: |-
-        Returns an array of all countries with full metadata.
-
-        No authentication required. Returns all countries in the game world.
+      description: No authentication required. Returns all countries in the game world.
       tags:
         - Country
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -1929,10 +1901,7 @@ paths:
     get:
       operationId: countryGetCountryById
       summary: Returns full metadata for a single country by ID.
-      description: |-
-        Returns full metadata for a single country by ID.
-
-        Actual output fields differ significantly from the original spec. See Example result for real schema.
+      description: Actual output fields differ significantly from the original spec. See Example result for real schema.
       tags:
         - Country
       parameters:
@@ -1946,7 +1915,6 @@ paths:
                 "$ref": "#/components/schemas/CountryGetCountryByIdInput"
               example:
                 countryId: "<countryId>"
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -2045,10 +2013,7 @@ paths:
     get:
       operationId: eventGetEventsPaginated
       summary: Returns a paginated feed of in-game events.
-      description: |-
-        Returns a paginated feed of in-game events.
-
-        Returns `items` array and `nextCursor` for pagination.
+      description: "Returns `items` array and `nextCursor` for pagination."
       tags:
         - Event
       parameters:
@@ -2062,7 +2027,6 @@ paths:
                 "$ref": "#/components/schemas/EventGetEventsPaginatedInput"
               example:
                 limit: 2
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -2120,10 +2084,7 @@ paths:
     get:
       operationId: itemTradingGetPrices
       summary: Returns current market prices for all tradeable items as a flat object keyed by item code.
-      description: |-
-        Returns current market prices for all tradeable items as a flat object keyed by item code.
-
-        The itemCode parameter is silently ignored. The API always returns the full price map. Client-side filtering is required to extract a single item.
+      description: The itemCode parameter is silently ignored. The API always returns the full price map. Client-side filtering is required to extract a single item.
       tags:
         - Item Trading
       parameters:
@@ -2135,7 +2096,6 @@ paths:
             "application/json":
               schema:
                 "$ref": "#/components/schemas/ItemTradingGetPricesInput"
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -2183,7 +2143,6 @@ paths:
     get:
       operationId: muGetById
       summary: Returns a military unit (MU) profile by ID.
-      description: Returns a military unit (MU) profile by ID.
       tags:
         - Military Unit
       parameters:
@@ -2197,7 +2156,6 @@ paths:
                 "$ref": "#/components/schemas/MuGetByIdInput"
               example:
                 muId: "<muId>"
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -2323,7 +2281,6 @@ paths:
     get:
       operationId: partyGetById
       summary: Returns a political party profile by ID.
-      description: Returns a political party profile by ID.
       tags:
         - Party
       parameters:
@@ -2337,7 +2294,6 @@ paths:
                 "$ref": "#/components/schemas/PartyGetByIdInput"
               example:
                 partyId: "<partyId>"
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -2387,10 +2343,7 @@ paths:
     get:
       operationId: rankingGetRanking
       summary: Returns a global ranking leaderboard for a specific metric.
-      description: |-
-        Returns a global ranking leaderboard for a specific metric.
-
-        CORRECTION (2026-04-22): The input field name is `rankingType` (not `type`). The enum of valid values changed from user/country/mu to 25 specific metric strings.
+      description: "CORRECTION (2026-04-22): The input field name is `rankingType` (not `type`). The enum of valid values changed from user/country/mu to 25 specific metric strings."
       tags:
         - Ranking
       parameters:
@@ -2463,10 +2416,7 @@ paths:
     get:
       operationId: referralGetUserReferrals
       summary: Returns a user's complete referral list (non-paginated).
-      description: |-
-        Returns a user's complete referral list (non-paginated).
-
-        Requires JWT cookie auth (Cookie: jwt=...). API key is not accepted. Returns an array of referred user objects.
+      description: "Requires JWT cookie auth (Cookie: jwt=...). API key is not accepted. Returns an array of referred user objects."
       tags:
         - Referral
       parameters:
@@ -2514,10 +2464,7 @@ paths:
     get:
       operationId: referralGetUserReferralsPaginated
       summary: Returns a paginated user referral list.
-      description: |-
-        Returns a paginated user referral list.
-
-        Requires JWT cookie auth (Cookie: jwt=...). API key is not accepted. No cursor param available.
+      description: "Requires JWT cookie auth (Cookie: jwt=...). API key is not accepted. No cursor param available."
       tags:
         - Referral
       parameters:
@@ -2565,10 +2512,7 @@ paths:
     get:
       operationId: regionGetById
       summary: Returns full region data by region ID.
-      description: |-
-        Returns full region data by region ID.
-
-        Actual output fields differ significantly from the original spec. See Example result for real schema.
+      description: Actual output fields differ significantly from the original spec. See Example result for real schema.
       tags:
         - Region
       parameters:
@@ -2582,7 +2526,6 @@ paths:
                 "$ref": "#/components/schemas/RegionGetByIdInput"
               example:
                 regionId: "<regionId>"
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -2653,13 +2596,9 @@ paths:
     get:
       operationId: regionGetRegionsObject
       summary: Returns all regions as a flat object keyed by region ID.
-      description: |-
-        Returns all regions as a flat object keyed by region ID.
-
-        No params. Returns a large object (700+ entries). Each value has the same schema as region.getById output.
+      description: No params. Returns a large object (700+ entries). Each value has the same schema as region.getById output.
       tags:
         - Region
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -2793,10 +2732,7 @@ paths:
     get:
       operationId: sanctionGetPaginated
       summary: Returns a paginated list of player sanctions.
-      description: |-
-        Returns a paginated list of player sanctions.
-
-        No countryId filter — the API does not support filtering sanctions by country.
+      description: "No countryId filter — the API does not support filtering sanctions by country."
       tags:
         - Sanction
       parameters:
@@ -2810,7 +2746,6 @@ paths:
                 "$ref": "#/components/schemas/SanctionGetPaginatedInput"
               example:
                 limit: 2
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -2857,10 +2792,7 @@ paths:
     get:
       operationId: searchSearchAnything
       summary: "Searches across all entity types: users, MUs, countries, regions, and parties."
-      description: |-
-        Searches across all entity types: users, MUs, countries, regions, and parties.
-
-        CORRECTION: param name is `searchText` (not `query`). Response has 6 fields — original spec only documented 3.
+      description: "CORRECTION: param name is `searchText` (not `query`). Response has 6 fields — original spec only documented 3."
       tags:
         - Search
       parameters:
@@ -2874,7 +2806,6 @@ paths:
                 "$ref": "#/components/schemas/SearchSearchAnythingInput"
               example:
                 searchText: warera
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -2909,10 +2840,7 @@ paths:
     get:
       operationId: tradingOrderGetTopOrders
       summary: Returns the top buy and sell orders for a specific tradeable item.
-      description: |-
-        Returns the top buy and sell orders for a specific tradeable item.
-
-        CORRECTION: output fields are `buyOrders` and `sellOrders` (original spec documented `buy`/`sell`).
+      description: "CORRECTION: output fields are `buyOrders` and `sellOrders` (original spec documented `buy`/`sell`)."
       tags:
         - Item Trading
       parameters:
@@ -2926,7 +2854,6 @@ paths:
                 "$ref": "#/components/schemas/TradingOrderGetTopOrdersInput"
               example:
                 itemCode: grain
-      security: []
       responses:
         "200":
           description: Successful response.
@@ -2987,10 +2914,7 @@ paths:
     get:
       operationId: userGetUserLite
       summary: Returns a lightweight user profile by user ID.
-      description: |-
-        Returns a lightweight user profile by user ID.
-
-        Does not require authentication.
+      description: Does not require authentication.
       tags:
         - User
       parameters:
@@ -3231,10 +3155,7 @@ paths:
     get:
       operationId: userGetUsersByCountry
       summary: Returns a paginated list of users in a given country.
-      description: |-
-        Returns a paginated list of users in a given country.
-
-        Returns `items` array and `nextCursor` for pagination.
+      description: "Returns `items` array and `nextCursor` for pagination."
       tags:
         - User
       parameters:
@@ -3378,7 +3299,6 @@ components:
           type: number
         publishedAt:
           type: string
-      description: Returns a full article object by ID, including content HTML, votes, and comments.
     ArticleGetArticleByIdInput:
       type: object
       properties:
@@ -3413,7 +3333,6 @@ components:
               type: number
             gemTips:
               type: number
-      description: Returns a lightweight article object by ID, including internal vote/like data.
     ArticleGetArticleLiteByIdInput:
       type: object
       properties:
@@ -3477,7 +3396,6 @@ components:
                 type: string
         nextCursor:
           type: string
-      description: Returns a paginated list of articles.
     ArticleGetArticlesPaginatedInput:
       type: object
       properties:
@@ -3800,7 +3718,6 @@ components:
                     type: number
         nextCursor:
           type: string
-      description: Returns a paginated list of battles, optionally filtered by country or active status.
     BattleGetBattlesInput:
       type: object
       properties:
@@ -3886,7 +3803,6 @@ components:
           type: number
         currentRound:
           type: string
-      description: Returns full battle metadata by battle ID.
     BattleGetByIdInput:
       type: object
       properties:
@@ -3936,7 +3852,6 @@ components:
               type: string
             defenderPoints:
               type: number
-      description: Returns live battle data including round scores and fighter rankings.
     BattleGetLiveBattleDataInput:
       type: object
       properties:
@@ -3961,7 +3876,6 @@ components:
                 type: number
               _id:
                 type: string
-      description: Returns rankings within a specific battle, grouped by entity type and side.
     BattleRankingGetRankingInput:
       type: object
       properties:
@@ -4156,7 +4070,6 @@ components:
             type: string
           pinnedArticle:
             type: string
-      description: Returns an array of all countries with full metadata.
     CountryGetCountryByIdPayload:
       type: object
       properties:
@@ -4315,7 +4228,6 @@ components:
           type: string
         rulingParty:
           type: string
-      description: Returns full metadata for a single country by ID.
     CountryGetCountryByIdInput:
       type: object
       properties:
@@ -4363,7 +4275,6 @@ components:
                 type: number
         nextCursor:
           type: string
-      description: Returns a paginated feed of in-game events.
     EventGetEventsPaginatedInput:
       type: object
       properties:
@@ -4426,7 +4337,6 @@ components:
           type: number
         case2:
           type: number
-      description: Returns current market prices for all tradeable items as a flat object keyed by item code.
     ItemTradingGetPricesInput:
       type: object
       properties:
@@ -4536,7 +4446,6 @@ components:
           type: string
         mercenaryReputation:
           type: number
-      description: Returns a military unit (MU) profile by ID.
     MuGetByIdInput:
       type: object
       properties:
@@ -4591,7 +4500,6 @@ components:
           type: string
         leader:
           type: string
-      description: Returns a political party profile by ID.
     PartyGetByIdInput:
       type: object
       properties:
@@ -4645,7 +4553,6 @@ components:
               type: number
             master:
               type: number
-      description: Returns a global ranking leaderboard for a specific metric.
     RankingGetRankingInput:
       type: object
       properties:
@@ -4673,7 +4580,6 @@ components:
           type:
             - string
             - "null"
-      description: Returns a user's complete referral list (non-paginated).
     ReferralGetUserReferralsInput:
       type: object
       properties:
@@ -4698,7 +4604,6 @@ components:
           type:
             - string
             - "null"
-      description: Returns a paginated user referral list.
     ReferralGetUserReferralsPaginatedInput:
       type: object
       properties:
@@ -4805,7 +4710,6 @@ components:
           type: string
         lastBattleEndedAt:
           type: string
-      description: Returns full region data by region ID.
     RegionGetByIdInput:
       type: object
       properties:
@@ -4816,7 +4720,7 @@ components:
         - regionId
     RegionGetRegionsObjectPayload:
       type: object
-      description: Returns all regions as a flat object keyed by region ID.
+      description: Map keyed by 24-character hexadecimal ObjectId.
       propertyNames:
         pattern: "^[0-9a-f]{24}$"
       additionalProperties:
@@ -4966,7 +4870,6 @@ components:
                 type: number
         nextCursor:
           type: string
-      description: Returns a paginated list of player sanctions.
     SanctionGetPaginatedInput:
       type: object
       properties:
@@ -5003,7 +4906,6 @@ components:
           description: Element type not observed in sample responses.
         hasData:
           type: boolean
-      description: "Searches across all entity types: users, MUs, countries, regions, and parties."
     SearchSearchAnythingInput:
       type: object
       properties:
@@ -5057,7 +4959,6 @@ components:
                 type: string
               __v:
                 type: number
-      description: Returns the top buy and sell orders for a specific tradeable item.
     TradingOrderGetTopOrdersInput:
       type: object
       properties:
@@ -5614,7 +5515,6 @@ components:
                   type: number
                 tier:
                   type: string
-      description: Returns a lightweight user profile by user ID.
     UserGetUserLiteInput:
       type: object
       properties:
@@ -5637,7 +5537,6 @@ components:
                 type: string
         nextCursor:
           type: string
-      description: Returns a paginated list of users in a given country.
     UserGetUsersByCountryInput:
       type: object
       properties:
