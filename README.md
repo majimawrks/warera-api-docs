@@ -20,6 +20,10 @@ Browse endpoints using the sidebar. Each endpoint page documents:
 
 A machine-readable `spec.json` is available alongside each `spec.md` for programmatic use.
 
+## OpenAPI specification
+
+Every endpoint documented here is also published as a single OpenAPI 3.1 file. <a href="openapi.yaml" download>Download the OpenAPI specification here</a> — load it into Swagger UI, Postman, Insomnia, or a client generator.
+
 ## Making requests
 
 WarEra uses tRPC, which maps to HTTP GET requests:

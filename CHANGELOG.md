@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `openapi.yaml` — a single OpenAPI 3.1.1 description covering all 23 endpoints,
+  combining the descriptions, notes, inputs, outputs and examples from `specs/`
+- `scripts/build-openapi.mjs` — zero-dependency generator that rebuilds
+  `openapi.yaml` from the `spec.json` files
+- Link to the OpenAPI specification on the landing page
+
 ## [0.2.0] - 2026-04-10
 
 ### Added
