@@ -37,7 +37,7 @@ For authenticated endpoints, include your session token as a Bearer token in the
 
 ## Contributing
 
-Found an undocumented endpoint or a field that's wrong? PRs are welcome on [GitHub](https://github.com/majimawrks/warera-api-docs). Follow the existing `spec.md` and `spec.json` format in the `specs/` folder.
+Found an undocumented endpoint or a field that's wrong? PRs are welcome on [GitHub](https://github.com/majimawrks/warera-api-docs). Follow the existing `spec.md` and `spec.json` format in the `specs/` folder. After changing anything under `specs/`, run `node scripts/build-openapi.mjs` to regenerate `openapi.yaml` and commit it alongside your change.
 
 ---
 
