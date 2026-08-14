@@ -4,6 +4,11 @@
  *
  * Zero dependencies — run with `node scripts/build-openapi.mjs` from the repo root.
  *
+ * Endpoints and schemas come from `specs/`. The document-level prose —
+ * `info.description`, `servers`, the shared error examples and the securityScheme
+ * descriptions — is authored in this file, so editing that text means editing this
+ * script rather than anything under `specs/`.
+ *
  * The source specs describe the *unwrapped* tRPC payload (what you get from
  * `result.data`). The real HTTP body wraps it, so responses here are modelled as
  * `{ result: { data: <payload> } }` with the payload lifted into a component schema.
@@ -11,7 +16,7 @@
 
 import { readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SPECS_DIR = join(ROOT, 'specs');
@@ -25,11 +30,22 @@ const OBJECT_ID = /^[0-9a-f]{24}$/;
  * Loading                                                             *
  * ------------------------------------------------------------------ */
 
+const REQUIRED_SPEC_KEYS = ['endpoint', 'namespace', 'method', 'auth', 'description', 'exampleResult'];
+
 function loadSpecs() {
   return readdirSync(SPECS_DIR)
     .filter((name) => statSync(join(SPECS_DIR, name)).isDirectory())
     .sort()
-    .map((name) => JSON.parse(readFileSync(join(SPECS_DIR, name, 'spec.json'), 'utf8')));
+    .map((name) => {
+      const file = join(SPECS_DIR, name, 'spec.json');
+      const spec = JSON.parse(readFileSync(file, 'utf8'));
+      // Without this a malformed spec surfaces as a TypeError deep in the YAML
+      // emitter, naming neither the file nor the field that caused it.
+      for (const key of REQUIRED_SPEC_KEYS) {
+        if (spec[key] === undefined) throw new Error(`${file}: missing "${key}"`);
+      }
+      return spec;
+    });
 }
 
 /**
@@ -162,17 +178,36 @@ function deepEqual(a, b) {
 }
 
 /** Union two object schemas produced from different samples of the same shape. */
-function mergeSchemas(schemas) {
+function mergeSchemas(schemas, path = 'map value') {
   const [first, ...rest] = schemas;
   if (rest.every((s) => deepEqual(s, first))) return first;
-  if (!schemas.every((s) => s.type === 'object' && s.properties)) return first;
+
+  // Nested id-maps: union what the values look like, keeping the propertyNames rule.
+  if (schemas.every((s) => s.type === 'object' && s.additionalProperties)) {
+    const values = schemas.map((s) => s.additionalProperties);
+    return { ...first, additionalProperties: mergeSchemas(values, `${path}[*]`) };
+  }
+
+  // Anything else — mixed scalars, an object against an array — cannot be unioned.
+  // Keeping the first sample is a guess, so say so rather than let a wrong schema
+  // through silently.
+  if (!schemas.every((s) => s.type === 'object' && !s.$ref)) {
+    console.warn(`warning: ${path} has ${schemas.length} incompatible shapes; keeping the first`);
+    return first;
+  }
+
+  // A sample with no observed keys carries no `properties` at all. Treating that as
+  // an empty set keeps the union order-independent: `{bunker}` merged with `{}` is
+  // `{bunker}` either way round, rather than whichever sample came first.
   const properties = {};
   for (const schema of schemas) {
-    for (const [key, value] of Object.entries(schema.properties)) {
-      properties[key] = properties[key] ? mergeSchemas([properties[key], value]) : value;
+    for (const [key, value] of Object.entries(schema.properties ?? {})) {
+      properties[key] = properties[key] ? mergeSchemas([properties[key], value], `${path}.${key}`) : value;
     }
   }
-  return { type: 'object', properties };
+  // Spread `first` so description/propertyNames/required survive: only `properties`
+  // is being unioned here.
+  return { ...first, properties };
 }
 
 /**
@@ -263,6 +298,27 @@ const capitalize = (value) => value.charAt(0).toUpperCase() + value.slice(1);
 const operationId = (spec) => `${spec.namespace}${capitalize(spec.method)}`;
 const schemaName = (spec) => `${capitalize(spec.namespace)}${capitalize(spec.method)}`;
 
+/**
+ * Defines each distinct payload shape once and aliases the duplicates.
+ *
+ * Different endpoints do return identical shapes — `referral.getUserReferrals` and
+ * its paginated twin are byte-identical today. Every endpoint keeps its own
+ * predictable `<Endpoint>Payload` name; the repeats become `$ref`s to the first
+ * one defined, so nothing has to hardcode which endpoints happen to match.
+ */
+function dedupePayloads(schemas) {
+  const canonical = new Map();
+  for (const [name, schema] of Object.entries(schemas)) {
+    if (!name.endsWith('Payload')) continue;
+    const shape = JSON.stringify(schema);
+    if (canonical.has(shape)) {
+      schemas[name] = { $ref: `#/components/schemas/${canonical.get(shape)}` };
+    } else {
+      canonical.set(shape, name);
+    }
+  }
+}
+
 /* ------------------------------------------------------------------ *
  * Document assembly                                                   *
  * ------------------------------------------------------------------ */
@@ -321,16 +377,7 @@ function buildDocument() {
     if (Object.keys(spec.input ?? {}).length) schemas[`${name}Input`] = inputSchema(spec.input);
   }
 
-  // region.getRegionsObject returns a map of the same objects region.getById returns.
-  const regionsMap = schemas.RegionGetRegionsObjectPayload;
-  const regionById = schemas.RegionGetByIdPayload;
-  if (regionsMap?.additionalProperties && regionById) {
-    const { description: _mapDesc, ...mapValue } = regionsMap.additionalProperties;
-    const { description: _byIdDesc, ...byIdValue } = regionById;
-    if (deepEqual(mapValue, byIdValue)) {
-      regionsMap.additionalProperties = { $ref: '#/components/schemas/RegionGetByIdPayload' };
-    }
-  }
+  dedupePayloads(schemas);
 
   for (const spec of specs) {
     const name = schemaName(spec);
@@ -627,13 +674,47 @@ function toYaml(document) {
  * Entry point                                                         *
  * ------------------------------------------------------------------ */
 
-const document = buildDocument();
-const header = `# Generated by scripts/build-openapi.mjs — do not edit by hand.\n# Source of truth: specs/<namespace>.<method>/spec.json\n`;
-writeFileSync(OUT_FILE, header + toYaml(document));
+const HEADER =
+  '# Generated by scripts/build-openapi.mjs — do not edit by hand.\n' +
+  '# Endpoints and schemas come from specs/<namespace>.<method>/spec.json;\n' +
+  '# the document-level prose lives in the generator.\n';
 
-if (process.env.OPENAPI_JSON_OUT) {
-  writeFileSync(process.env.OPENAPI_JSON_OUT, JSON.stringify(document, null, 2));
+function main() {
+  const document = buildDocument();
+  writeFileSync(OUT_FILE, HEADER + toYaml(document));
+
+  if (process.env.OPENAPI_JSON_OUT) {
+    writeFileSync(process.env.OPENAPI_JSON_OUT, JSON.stringify(document, null, 2));
+  }
+
+  const endpoints = Object.keys(document.paths).length;
+  const schemas = Object.keys(document.components.schemas).length;
+  console.log(`Wrote openapi.yaml — ${endpoints} endpoints, ${schemas} schemas.`);
 }
 
-const endpointCount = Object.keys(document.paths).length;
-console.log(`Wrote openapi.yaml — ${endpointCount} endpoints, ${Object.keys(document.components.schemas).length} schemas.`);
+// Exported so scripts/verify-openapi.mjs can exercise the pieces directly. The
+// YAML escaping in particular encodes subtleties that are not obvious from
+// reading it, and is the part most likely to break silently when edited.
+export {
+  main,
+  buildDocument,
+  toYaml,
+  emitValue,
+  scalar,
+  number,
+  plainSafe,
+  yamlKey,
+  buildTree,
+  mergeExample,
+  renderNode,
+  inputSchema,
+  mergeSchemas,
+  dedupePayloads,
+  HEADER,
+  OUT_FILE,
+};
+
+// Only write files when run directly, so importing the module is side-effect free.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

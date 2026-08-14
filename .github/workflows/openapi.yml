@@ -1,0 +1,37 @@
+name: OpenAPI
+
+# openapi.yaml is generated from specs/, so nothing stops the two drifting apart
+# except this job. Drift is silent: the docs site keeps rendering fine from specs/
+# while openapi.yaml — the file people feed into client generators — goes stale.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Regenerate and fail if openapi.yaml is stale
+        run: |
+          node scripts/build-openapi.mjs
+          git diff --exit-code openapi.yaml
+
+      # Only needed for the round-trip check; the generator itself stays zero-dep.
+      - name: Install a YAML parser
+        run: npm install --no-save js-yaml
+
+      - name: Verify the generator and the spec
+        run: node scripts/verify-openapi.mjs
+        env:
+          VERIFY_REQUIRE_YAML: '1'
+
+      - name: Lint the OpenAPI document
+        run: npx -y @redocly/cli@latest lint openapi.yaml
