@@ -20,6 +20,10 @@ Browse endpoints using the sidebar. Each endpoint page documents:
 
 A machine-readable `spec.json` is available alongside each `spec.md` for programmatic use.
 
+## OpenAPI specification
+
+Every endpoint documented here is also published as a single OpenAPI 3.1 file. <a href="openapi.yaml" download>Download the OpenAPI specification here</a> — load it into Swagger UI, Postman, Insomnia, or a client generator.
+
 ## Making requests
 
 WarEra uses tRPC, which maps to HTTP GET requests:
@@ -33,7 +37,7 @@ For authenticated endpoints, include your session token as a Bearer token in the
 
 ## Contributing
 
-Found an undocumented endpoint or a field that's wrong? PRs are welcome on [GitHub](https://github.com/majimawrks/warera-api-docs). Follow the existing `spec.md` and `spec.json` format in the `specs/` folder.
+Found an undocumented endpoint or a field that's wrong? PRs are welcome on [GitHub](https://github.com/majimawrks/warera-api-docs). Follow the existing `spec.md` and `spec.json` format in the `specs/` folder. After changing anything under `specs/`, run `node scripts/build-openapi.mjs` to regenerate `openapi.yaml` and commit it alongside your change.
 
 ---
 
